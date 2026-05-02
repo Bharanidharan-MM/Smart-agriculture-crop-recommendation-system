@@ -1,0 +1,72 @@
+import streamlit as st
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+import matplotlib.pyplot as plt
+
+# Load data
+data = pd.read_csv("Crop_recommendation.csv")
+
+X = data.drop('label', axis=1)
+y = data['label']
+
+# Scale data
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+# Train model ONCE
+X_train, X_test, y_train, y_test = train_test_split(
+    X_scaled, y, test_size=0.3, random_state=42
+)
+
+from sklearn.tree import DecisionTreeClassifier
+
+model = DecisionTreeClassifier()
+model.fit(X_train, y_train)
+
+accuracy = model.score(X_test, y_test)
+
+# UI
+st.title("🌱 Smart Agriculture Crop Recommendation System")
+
+N = st.number_input("Nitrogen (N)", 0, 150)
+P = st.number_input("Phosphorus (P)", 0, 150)
+K = st.number_input("Potassium (K)", 0, 150)
+temperature = st.number_input("Temperature (°C)", 0.0, 50.0)
+humidity = st.number_input("Humidity (%)", 0.0, 100.0)
+ph = st.number_input("pH value", 0.0, 14.0)
+rainfall = st.number_input("Rainfall (mm)", 0.0, 300.0)
+
+if st.button("Predict Crop"):
+
+    if ph < 3 or ph > 10:
+        st.error("Invalid pH value")
+    else:
+        input_data = [[N, P, K, temperature, humidity, ph, rainfall]]
+        input_scaled = scaler.transform(input_data)
+
+        prediction = model.predict(input_scaled)
+
+        st.success(f"🌾 Recommended Crop: {prediction[0]}")
+
+        crop_price = {
+            "rice": 20, "maize": 18, "cotton": 25,
+            "wheat": 22, "banana": 30, "apple": 35,
+            "grapes": 32, "mango": 28
+        }
+
+        profit = crop_price.get(prediction[0], 20)
+        profit_percentage = (profit / 35) * 100
+
+        st.write(f"💰 Estimated Profit: {profit_percentage:.2f}%")
+# Show accuracy
+st.write(f"Model Accuracy: {accuracy*100:.2f}%")
+
+# Feature importance
+importance = model.feature_importances_
+features = X.columns
+
+fig, ax = plt.subplots()
+ax.barh(features, importance)
+st.pyplot(fig)
